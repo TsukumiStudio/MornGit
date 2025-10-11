@@ -276,18 +276,28 @@ namespace MornGit
                 client.DefaultRequestHeaders.Add("Authorization", $"token {_pat}");
                 client.DefaultRequestHeaders.Add("User-Agent", "MornGitCommitter");
 
-                var requestBody = new
-                {
-                    title = _commitMessage,
-                    head = branchName,
-                    @base = repo.CurrentBranch,
-                    body = $"Auto-generated PR from MornGitCommitter\n\n{_commitMessage}"
-                };
+                // デバッグ：まずリポジトリ情報を取得して認証が正しいか確認
+                var repoInfoUrl = $"https://api.github.com/repos/{repo.Owner}/{repo.RepoName}";
+                var repoInfoResponse = await client.GetAsync(repoInfoUrl);
+                var repoInfoBody = await repoInfoResponse.Content.ReadAsStringAsync();
+                MornGitUtil.Log($"リポジトリ情報取得: {repoInfoResponse.StatusCode}\n{repoInfoBody}");
 
-                var json = JsonUtility.ToJson(requestBody);
-                var content = new StringContent(json, Encoding.UTF8, "application/json");
+                // デバッグ：ブランチ一覧を取得
+                var branchesUrl = $"https://api.github.com/repos/{repo.Owner}/{repo.RepoName}/branches";
+                var branchesResponse = await client.GetAsync(branchesUrl);
+                var branchesBody = await branchesResponse.Content.ReadAsStringAsync();
+                MornGitUtil.Log($"ブランチ一覧取得: {branchesResponse.StatusCode}\n{branchesBody}");
+
+                // 手動でJSON文字列を構築（JsonUtilityは匿名型をサポートしないため）
+                var escapedTitle = _commitMessage.Replace("\"", "\\\"").Replace("\n", "\\n");
+                var escapedBody = $"Auto-generated PR from MornGitCommitter\\n\\n{_commitMessage}".Replace("\"", "\\\"").Replace("\n", "\\n");
+                var json = $"{{\"title\":\"{escapedTitle}\",\"head\":\"{branchName}\",\"base\":\"{repo.CurrentBranch}\",\"body\":\"{escapedBody}\"}}";
 
                 var apiUrl = $"https://api.github.com/repos/{repo.Owner}/{repo.RepoName}/pulls";
+
+                MornGitUtil.Log($"PR作成リクエスト:\nURL: {apiUrl}\nOwner: {repo.Owner}\nRepo: {repo.RepoName}\nHead: {branchName}\nBase: {repo.CurrentBranch}\nJSON: {json}");
+
+                var content = new StringContent(json, Encoding.UTF8, "application/json");
                 var response = await client.PostAsync(apiUrl, content);
 
                 if (response.IsSuccessStatusCode)
