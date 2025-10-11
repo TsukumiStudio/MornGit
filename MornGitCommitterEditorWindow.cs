@@ -177,7 +177,7 @@ namespace MornGit
                         {
                             FilePath = filePath,
                             Repository = repo,
-                            IsChecked = true,
+                            IsChecked = false,
                             Status = status
                         });
                     }
@@ -211,6 +211,15 @@ namespace MornGit
             if (selectedFiles.Count == 0)
             {
                 EditorUtility.DisplayDialog("エラー", "コミットするファイルを選択してください", "OK");
+                return;
+            }
+
+            var fileCount = selectedFiles.Count;
+            var repoCount = selectedFiles.GroupBy(f => f.Repository).Count();
+            if (!EditorUtility.DisplayDialog("PR作成確認",
+                $"{repoCount}個のリポジトリに対して、{fileCount}個のファイルをコミットし、PRを作成します。\nよろしいですか？",
+                "実行", "キャンセル"))
+            {
                 return;
             }
 
@@ -258,10 +267,13 @@ namespace MornGit
             var pushUrl = $"https://{_username}:{_pat}@github.com/{repo.Owner}/{repo.RepoName}.git";
             await repo.Process.Async($"push {pushUrl} {branchName}");
 
+            await UniTask.Delay(3000);
+
             var prUrl = await CreateGitHubPullRequestAsync(repo, branchName);
 
             if (!string.IsNullOrEmpty(prUrl))
             {
+                MornGitUtil.Log($"PR作成成功: {prUrl}");
                 Application.OpenURL(prUrl);
             }
 
@@ -275,26 +287,20 @@ namespace MornGit
                 using var client = new HttpClient();
                 client.DefaultRequestHeaders.Add("Authorization", $"token {_pat}");
                 client.DefaultRequestHeaders.Add("User-Agent", "MornGitCommitter");
+                client.DefaultRequestHeaders.Add("Accept", "application/vnd.github.v3+json");
 
-                var requestBody = new
-                {
-                    title = _commitMessage,
-                    head = branchName,
-                    @base = repo.CurrentBranch,
-                    body = $"Auto-generated PR from MornGitCommitter\n\n{_commitMessage}"
-                };
-
-                var json = JsonUtility.ToJson(requestBody);
-                var content = new StringContent(json, Encoding.UTF8, "application/json");
+                var escapedTitle = EscapeJsonString(_commitMessage);
+                var escapedBody = EscapeJsonString($"Auto-generated PR from MornGitCommitter\n\n{_commitMessage}");
+                var json = $"{{\"title\":\"{escapedTitle}\",\"head\":\"{branchName}\",\"base\":\"{repo.CurrentBranch}\",\"body\":\"{escapedBody}\"}}";
 
                 var apiUrl = $"https://api.github.com/repos/{repo.Owner}/{repo.RepoName}/pulls";
+                var content = new StringContent(json, Encoding.UTF8, "application/json");
                 var response = await client.PostAsync(apiUrl, content);
 
                 if (response.IsSuccessStatusCode)
                 {
                     var responseBody = await response.Content.ReadAsStringAsync();
                     var prData = JsonUtility.FromJson<GitHubPullRequestResponse>(responseBody);
-                    MornGitUtil.Log($"PR作成成功: {prData.html_url}");
                     return prData.html_url;
                 }
 
@@ -307,6 +313,18 @@ namespace MornGit
                 MornGitUtil.LogError($"GitHub API呼び出しエラー: {e.Message}");
                 return "";
             }
+        }
+
+        private string EscapeJsonString(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return value;
+
+            return value
+                .Replace("\\", "\\\\")
+                .Replace("\"", "\\\"")
+                .Replace("\n", "\\n")
+                .Replace("\r", "\\r")
+                .Replace("\t", "\\t");
         }
 
         [Serializable]
@@ -324,6 +342,13 @@ namespace MornGit
             }
 
             if (_repositories.Count == 0) return;
+
+            if (!EditorUtility.DisplayDialog("最新を取得",
+                "現在の変更はすべてStashに保存されます。\n最新の状態に更新しますか？",
+                "実行", "キャンセル"))
+            {
+                return;
+            }
 
             _isProcessing = true;
 
