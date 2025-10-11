@@ -7,16 +7,16 @@ using UnityEngine;
 
 namespace MornGit
 {
-    public class MornGitEditorWindow : EditorWindow
+    internal sealed class MornGitEditorWindow : EditorWindow
     {
         private MornGitRepository _repository;
         private readonly List<MornGitRepository> _submodules = new();
         private Vector2 _scrollPosition;
 
-        [MenuItem("Tools/MornGit")]
+        [MenuItem("Tools/リポジトリ管理(MornGitEditorWindow)")]
         private static void Open()
         {
-            GetWindow<MornGitEditorWindow>("MornGit");
+            GetWindow<MornGitEditorWindow>("リポジトリ管理");
         }
 
         private async void OnEnable()
