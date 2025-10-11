@@ -48,10 +48,9 @@ namespace MornGit
             GetWindow<MornGitCommitterEditorWindow>("もぉんコミッター");
         }
 
-        private async void OnEnable()
+        private void OnEnable()
         {
             LoadCredentials();
-            await InitializeRepositoriesAsync();
         }
 
         private void LoadCredentials()
@@ -160,6 +159,11 @@ namespace MornGit
 
             try
             {
+                if (_repositories.Count == 0)
+                {
+                    await InitializeRepositoriesAsync();
+                }
+
                 foreach (var repo in _repositories)
                 {
                     var statusResult = await repo.Process.Async("status --porcelain");
@@ -350,6 +354,11 @@ namespace MornGit
             {
                 EditorUtility.DisplayDialog("エラー", "GitHub Username と Personal Access Token を入力してください", "OK");
                 return;
+            }
+
+            if (_repositories.Count == 0)
+            {
+                await InitializeRepositoriesAsync();
             }
 
             if (_repositories.Count == 0) return;
