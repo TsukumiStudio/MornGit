@@ -227,26 +227,37 @@ namespace MornGit
 
             try
             {
-                var groupedByRepo = selectedFiles.GroupBy(f => f.Repository);
+                var groupedByRepo = selectedFiles.GroupBy(f => f.Repository).ToList();
+                var totalRepos = groupedByRepo.Count;
+                var currentRepo = 0;
 
                 foreach (var group in groupedByRepo)
                 {
+                    currentRepo++;
                     var repo = group.Key;
                     var files = group.ToList();
+
+                    var progress = (float)currentRepo / totalRepos;
+                    EditorUtility.DisplayProgressBar("PR作成中", $"{repo.Name} ({currentRepo}/{totalRepos})", progress);
 
                     await CreatePullRequestForRepositoryAsync(repo, files);
                 }
 
+                EditorUtility.DisplayProgressBar("PR作成中", "差分を更新しています...", 1.0f);
                 await FetchDiffsAsync();
                 _commitMessage = "";
+
+                EditorUtility.ClearProgressBar();
             }
             catch (Exception e)
             {
+                EditorUtility.ClearProgressBar();
                 MornGitUtil.LogError($"PR作成エラー: {e.Message}");
                 EditorUtility.DisplayDialog("エラー", $"PR作成中にエラーが発生しました:\n{e.Message}", "OK");
             }
             finally
             {
+                EditorUtility.ClearProgressBar();
                 _isProcessing = false;
             }
         }
@@ -356,24 +367,31 @@ namespace MornGit
             {
                 var mainRepo = _repositories[0];
 
+                EditorUtility.DisplayProgressBar("最新を取得中", "変更をStashに保存しています...", 0.2f);
                 await mainRepo.Process.Async("stash push -u -m \"Auto-stash by MornGitCommitter\"");
 
+                EditorUtility.DisplayProgressBar("最新を取得中", "最新のコミットを取得しています...", 0.5f);
                 await mainRepo.Process.Async("pull");
 
+                EditorUtility.DisplayProgressBar("最新を取得中", "サブモジュールを更新しています...", 0.8f);
                 await mainRepo.Process.Async("submodule update --remote");
 
+                EditorUtility.DisplayProgressBar("最新を取得中", "リポジトリ情報を更新しています...", 0.9f);
+                await InitializeRepositoriesAsync();
+
+                EditorUtility.ClearProgressBar();
                 MornGitUtil.Log("最新取得完了");
                 EditorUtility.DisplayDialog("完了", "最新の状態に更新しました", "OK");
-
-                await InitializeRepositoriesAsync();
             }
             catch (Exception e)
             {
+                EditorUtility.ClearProgressBar();
                 MornGitUtil.LogError($"最新取得エラー: {e.Message}");
                 EditorUtility.DisplayDialog("エラー", $"最新取得中にエラーが発生しました:\n{e.Message}", "OK");
             }
             finally
             {
+                EditorUtility.ClearProgressBar();
                 _isProcessing = false;
             }
         }
