@@ -383,7 +383,7 @@ namespace MornGit
                 await mainRepo.Process.Async("pull");
 
                 EditorUtility.DisplayProgressBar("最新を取得中", "サブモジュールを更新しています...", 0.8f);
-                await mainRepo.Process.Async("submodule update --init --recursive --remote");
+                await mainRepo.Process.Async("submodule update --init --recursive");
 
                 EditorUtility.DisplayProgressBar("最新を取得中", "リポジトリ情報を更新しています...", 0.9f);
                 await InitializeRepositoriesAsync();
