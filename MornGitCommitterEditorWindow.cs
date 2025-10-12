@@ -12,7 +12,7 @@ namespace MornGit
 {
     internal sealed class MornGitCommitterEditorWindow : EditorWindow
     {
-        private sealed class RepositoryInfo
+        internal sealed class RepositoryInfo
         {
             public string Path { get; set; }
             public string Name { get; set; }
@@ -23,7 +23,7 @@ namespace MornGit
             public string CurrentBranch { get; set; }
         }
 
-        private sealed class FileChangeInfo
+        internal sealed class FileChangeInfo
         {
             public string FilePath { get; set; }
             public RepositoryInfo Repository { get; set; }
@@ -38,6 +38,8 @@ namespace MornGit
         private string _username = "";
         private string _pat = "";
         private bool _isProcessing;
+        private string _progressMessage = "";
+        private float _progressValue;
 
         private const string UsernameKey = "MornGitCommitter_Username";
         private const string PatKey = "MornGitCommitter_PAT";
@@ -161,8 +163,15 @@ namespace MornGit
             {
                 if (_repositories.Count == 0)
                 {
+                    _progressMessage = "リポジトリ情報を初期化しています...";
+                    _progressValue = 0.1f;
+                    Repaint();
                     await InitializeRepositoriesAsync();
                 }
+
+                _progressMessage = "差分を取得しています...";
+                _progressValue = 0.5f;
+                Repaint();
 
                 foreach (var repo in _repositories)
                 {
@@ -194,6 +203,9 @@ namespace MornGit
             finally
             {
                 _isProcessing = false;
+                _progressMessage = "";
+                _progressValue = 0;
+                Repaint();
             }
         }
 
@@ -241,28 +253,32 @@ namespace MornGit
                     var repo = group.Key;
                     var files = group.ToList();
 
-                    var progress = (float)currentRepo / totalRepos;
-                    EditorUtility.DisplayProgressBar("PR作成中", $"{repo.Name} ({currentRepo}/{totalRepos})", progress);
+                    _progressMessage = $"{repo.Name} ({currentRepo}/{totalRepos})";
+                    _progressValue = (float)currentRepo / totalRepos;
+                    Repaint();
 
                     await CreatePullRequestForRepositoryAsync(repo, files);
                 }
 
-                EditorUtility.DisplayProgressBar("PR作成中", "差分を更新しています...", 1.0f);
+                _progressMessage = "差分を更新しています...";
+                _progressValue = 1.0f;
+                Repaint();
                 await FetchDiffsAsync();
                 _commitMessage = "";
 
-                EditorUtility.ClearProgressBar();
+                _progressMessage = "";
+                _progressValue = 0;
             }
             catch (Exception e)
             {
-                EditorUtility.ClearProgressBar();
                 MornGitUtil.LogError($"PR作成エラー: {e.Message}");
                 EditorUtility.DisplayDialog("エラー", $"PR作成中にエラーが発生しました:\n{e.Message}", "OK");
             }
             finally
             {
-                EditorUtility.ClearProgressBar();
                 _isProcessing = false;
+                _progressMessage = "";
+                _progressValue = 0;
             }
         }
 
@@ -376,48 +392,98 @@ namespace MornGit
             {
                 var mainRepo = _repositories[0];
 
-                EditorUtility.DisplayProgressBar("最新を取得中", "変更をStashに保存しています...", 0.2f);
+                _progressMessage = "変更をStashに保存しています...";
+                _progressValue = 0.2f;
+                Repaint();
                 await mainRepo.Process.Async("stash push -u -m \"Auto-stash by MornGitCommitter\"");
 
-                EditorUtility.DisplayProgressBar("最新を取得中", "最新のコミットを取得しています...", 0.5f);
+                _progressMessage = "最新のコミットを取得しています...";
+                _progressValue = 0.5f;
+                Repaint();
                 await mainRepo.Process.Async("pull");
 
-                EditorUtility.DisplayProgressBar("最新を取得中", "サブモジュールを更新しています...", 0.8f);
+                _progressMessage = "サブモジュールを更新しています...";
+                _progressValue = 0.8f;
+                Repaint();
                 await mainRepo.Process.Async("submodule update --init --recursive");
 
-                EditorUtility.DisplayProgressBar("最新を取得中", "リポジトリ情報を更新しています...", 0.9f);
+                _progressMessage = "リポジトリ情報を更新しています...";
+                _progressValue = 0.9f;
+                Repaint();
                 await InitializeRepositoriesAsync();
 
-                EditorUtility.ClearProgressBar();
+                _progressMessage = "";
+                _progressValue = 0;
                 MornGitUtil.Log("最新取得完了");
                 EditorUtility.DisplayDialog("完了", "最新の状態に更新しました", "OK");
             }
             catch (Exception e)
             {
-                EditorUtility.ClearProgressBar();
                 MornGitUtil.LogError($"最新取得エラー: {e.Message}");
                 EditorUtility.DisplayDialog("エラー", $"最新取得中にエラーが発生しました:\n{e.Message}", "OK");
             }
             finally
             {
-                EditorUtility.ClearProgressBar();
                 _isProcessing = false;
+                _progressMessage = "";
+                _progressValue = 0;
             }
         }
 
         private void OnGUI()
         {
-            using (var scroll = new GUILayout.ScrollViewScope(_scrollPosition))
+            if (_isProcessing)
             {
-                DrawCredentialsSection();
-                DrawUpdateToLatestButton();
-                DrawFetchDiffsButton();
-                DrawFileChangesSection();
-                DrawCommitMessageSection();
-                DrawCreatePRButton();
-
-                _scrollPosition = scroll.scrollPosition;
+                DrawProgressSection();
             }
+            else
+            {
+                using (var scroll = new GUILayout.ScrollViewScope(_scrollPosition))
+                {
+                    DrawCredentialsSection();
+                    DrawUpdateToLatestButton();
+                    DrawFetchDiffsButton();
+                    DrawFileChangesSection();
+                    DrawCommitMessageSection();
+                    DrawCreatePRButton();
+
+                    _scrollPosition = scroll.scrollPosition;
+                }
+            }
+        }
+
+        private void DrawProgressSection()
+        {
+            GUILayout.FlexibleSpace();
+
+            MornGitUtil.Box(() =>
+            {
+                GUILayout.Label(_progressMessage, new GUIStyle(EditorStyles.boldLabel) { fontSize = 16, alignment = TextAnchor.MiddleCenter });
+                GUILayout.Space(20);
+
+                var rect = GUILayoutUtility.GetRect(position.width - 40, 30);
+                EditorGUI.ProgressBar(rect, _progressValue, $"{(_progressValue * 100):F0}%");
+
+                GUILayout.Space(20);
+
+                MornGitUtil.Color(Color.red, () =>
+                {
+                    if (GUILayout.Button("強制的に画面を更新する", GUILayout.Height(40)))
+                    {
+                        ForceStop();
+                    }
+                });
+            });
+
+            GUILayout.FlexibleSpace();
+        }
+
+        private void ForceStop()
+        {
+            _isProcessing = false;
+            _progressMessage = "";
+            _progressValue = 0;
+            MornGitUtil.LogWarning("処理を強制停止しました");
         }
 
         private void DrawCredentialsSection()
@@ -528,6 +594,17 @@ namespace MornGit
                 });
                 return;
             }
+
+            MornGitUtil.Box(() =>
+            {
+                if (GUILayout.Button("TreeViewで選択", GUILayout.Height(30)))
+                {
+                    MornGitFileTreeViewWindow.Open(_fileChanges, updatedFiles =>
+                    {
+                        Repaint();
+                    });
+                }
+            });
 
             var groupedByRepo = _fileChanges.GroupBy(f => f.Repository);
 
