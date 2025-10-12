@@ -12,7 +12,7 @@ namespace MornGit
 {
     internal sealed class MornGitCommitterEditorWindow : EditorWindow
     {
-        private sealed class RepositoryInfo
+        internal sealed class RepositoryInfo
         {
             public string Path { get; set; }
             public string Name { get; set; }
@@ -23,7 +23,7 @@ namespace MornGit
             public string CurrentBranch { get; set; }
         }
 
-        private sealed class FileChangeInfo
+        internal sealed class FileChangeInfo
         {
             public string FilePath { get; set; }
             public RepositoryInfo Repository { get; set; }
@@ -594,6 +594,17 @@ namespace MornGit
                 });
                 return;
             }
+
+            MornGitUtil.Box(() =>
+            {
+                if (GUILayout.Button("TreeViewで選択", GUILayout.Height(30)))
+                {
+                    MornGitFileTreeViewWindow.Open(_fileChanges, updatedFiles =>
+                    {
+                        Repaint();
+                    });
+                }
+            });
 
             var groupedByRepo = _fileChanges.GroupBy(f => f.Repository);
 
