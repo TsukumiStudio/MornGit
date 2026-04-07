@@ -35,21 +35,21 @@ namespace MornGit
             await _history.RefreshAsync();
         }
 
-        private void OnCheckout()
+        private async void OnCheckout()
         {
-            _status.RefreshAsync();
-            _history.RefreshAsync();
+            await _status.RefreshAsync();
+            await _history.RefreshAsync();
         }
 
-        private void ToRefreshStatus()
+        private async void ToRefreshStatus()
         {
-            _status.RefreshAsync();
+            await _status.RefreshAsync();
         }
 
-        private void OnCommit()
+        private async void OnCommit()
         {
-            _branch.RefreshAsync();
-            _history.RefreshAsync();
+            await _branch.RefreshAsync();
+            await _history.RefreshAsync();
         }
 
         public void OnGUI()
