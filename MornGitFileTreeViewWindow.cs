@@ -10,7 +10,7 @@ namespace MornGit
     internal sealed class MornGitFileTreeViewWindow : EditorWindow
     {
         private FileTreeView _treeView;
-        private TreeViewState _treeViewState;
+        private TreeViewState<int> _treeViewState;
         private List<MornGitCommitterEditorWindow.FileChangeInfo> _fileChanges;
         private Action<List<MornGitCommitterEditorWindow.FileChangeInfo>> _onApply;
 
@@ -27,7 +27,7 @@ namespace MornGit
         {
             if (_treeViewState == null)
             {
-                _treeViewState = new TreeViewState();
+                _treeViewState = new TreeViewState<int>();
             }
 
             _treeView = new FileTreeView(_treeViewState, _fileChanges);
@@ -78,12 +78,12 @@ namespace MornGit
         }
     }
 
-    internal sealed class FileTreeView : TreeView
+    internal sealed class FileTreeView : TreeView<int>
     {
         private readonly List<MornGitCommitterEditorWindow.FileChangeInfo> _fileChanges;
         private readonly Dictionary<int, FileTreeViewItem> _itemDict = new();
 
-        public FileTreeView(TreeViewState state, List<MornGitCommitterEditorWindow.FileChangeInfo> fileChanges) : base(state)
+        public FileTreeView(TreeViewState<int> state, List<MornGitCommitterEditorWindow.FileChangeInfo> fileChanges) : base(state)
         {
             _fileChanges = fileChanges;
             showBorder = true;
@@ -92,11 +92,11 @@ namespace MornGit
             Reload();
         }
 
-        protected override TreeViewItem BuildRoot()
+        protected override TreeViewItem<int> BuildRoot()
         {
             _itemDict.Clear();
-            var root = new TreeViewItem { id = 0, depth = -1, displayName = "Root" };
-            var allItems = new List<TreeViewItem>();
+            var root = new TreeViewItem<int> { id = 0, depth = -1, displayName = "Root" };
+            var allItems = new List<TreeViewItem<int>>();
             var idCounter = 1;
 
             var groupedByRepo = _fileChanges.GroupBy(f => f.Repository);
@@ -120,7 +120,7 @@ namespace MornGit
                 {
                     var pathParts = fileChange.FilePath.Split('/', '\\');
                     var currentPath = "";
-                    TreeViewItem parentItem = repoItem;
+                    TreeViewItem<int> parentItem = repoItem;
 
                     for (var i = 0; i < pathParts.Length; i++)
                     {
@@ -170,7 +170,7 @@ namespace MornGit
             return root;
         }
 
-        private void UpdateParentCheckStates(TreeViewItem item)
+        private void UpdateParentCheckStates(TreeViewItem<int> item)
         {
             if (!item.hasChildren) return;
 
@@ -256,7 +256,7 @@ namespace MornGit
         }
     }
 
-    internal sealed class FileTreeViewItem : TreeViewItem
+    internal sealed class FileTreeViewItem : TreeViewItem<int>
     {
         public bool IsChecked { get; set; }
         public MornGitCommitterEditorWindow.FileChangeInfo FileChange { get; set; }
